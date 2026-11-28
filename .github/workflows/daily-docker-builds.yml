@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Checkout Bilderberg Repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -62,11 +64,13 @@ jobs:
       - name: Checkout Bilderberg Repository (Patches & Scripts)
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           path: meta
 
       - name: Checkout Upstream (${{ matrix.repo }}@${{ matrix.short_sha }})
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.sha }}
           path: upstream
@@ -212,6 +216,8 @@ jobs:
     steps:
       - name: Checkout Bilderberg Repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Download Verified Build Receipts
         uses: actions/download-artifact@v4
@@ -222,7 +228,10 @@ jobs:
         continue-on-error: true
 
       - name: Merge Receipts & Commit State
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           python3 scripts/update_state.py
           if ! git diff --quiet state/build-state.json; then
             git config user.name "github-actions[bot]"
