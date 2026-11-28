@@ -17,8 +17,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   monitor:
@@ -31,6 +30,8 @@ jobs:
     steps:
       - name: Checkout Bilderberg Repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -52,6 +53,9 @@ jobs:
     name: Build ${{ matrix.image_name }} (${{ matrix.arch_slug }} @ ${{ matrix.short_sha }})
     needs: monitor
     if: needs.monitor.outputs.has_builds == 'true'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -60,11 +64,13 @@ jobs:
       - name: Checkout Bilderberg Repository (Patches & Scripts)
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           path: meta
 
       - name: Checkout Upstream (${{ matrix.repo }}@${{ matrix.short_sha }})
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.sha }}
           path: upstream
@@ -122,6 +128,8 @@ jobs:
     name: Publish Multi-Arch ${{ matrix.image_name }} (${{ matrix.short_sha }})
     needs: [monitor, build-arch]
     if: always() && needs.monitor.outputs.has_builds == 'true' && needs.build-arch.result != 'cancelled'
+    permissions:
+      packages: write
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -202,10 +210,14 @@ jobs:
     name: Commit Updated state/build-state.json
     needs: [monitor, merge-manifests]
     if: always() && needs.monitor.outputs.has_builds == 'true'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Bilderberg Repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Download Verified Build Receipts
         uses: actions/download-artifact@v4
@@ -216,7 +228,10 @@ jobs:
         continue-on-error: true
 
       - name: Merge Receipts & Commit State
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           python3 scripts/update_state.py
           if ! git diff --quiet state/build-state.json; then
             git config user.name "github-actions[bot]"
