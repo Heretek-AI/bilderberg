@@ -17,8 +17,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   monitor:
@@ -52,6 +51,9 @@ jobs:
     name: Build ${{ matrix.image_name }} (${{ matrix.arch_slug }} @ ${{ matrix.short_sha }})
     needs: monitor
     if: needs.monitor.outputs.has_builds == 'true'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -122,6 +124,8 @@ jobs:
     name: Publish Multi-Arch ${{ matrix.image_name }} (${{ matrix.short_sha }})
     needs: [monitor, build-arch]
     if: always() && needs.monitor.outputs.has_builds == 'true' && needs.build-arch.result != 'cancelled'
+    permissions:
+      packages: write
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -202,6 +206,8 @@ jobs:
     name: Commit Updated state/build-state.json
     needs: [monitor, merge-manifests]
     if: always() && needs.monitor.outputs.has_builds == 'true'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Bilderberg Repository
